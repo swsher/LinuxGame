@@ -1,9 +1,11 @@
 public class ClientMain
 {
-    public static void BeginClient()
+    public async static Task<Client> BeginClient()
     {
         Console.WriteLine("Client Started");
-        SessionPacket packet = new SessionPacket();
-        SessionPacket.SendPacket(packet, "127.0.0.1", 13001);
+        Client client = new Client();
+        client.ConnectToServer();
+        client.ListenForSessionPackets();
+        return client;
     }
 }

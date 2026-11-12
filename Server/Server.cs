@@ -10,7 +10,7 @@ public sealed class Server : IDisposable
 
     public async void SendSessionPacket(int clientID, SessionPacket packet)
     {
-        using NetworkStream netStream = ClientList[clientID].Client.GetStream();
+        NetworkStream netStream = ClientList[clientID].Client.GetStream();
         byte[] data = packet.SerializeToByteArray();
         await netStream.WriteAsync(data);
     }
@@ -77,7 +77,7 @@ public sealed class Server : IDisposable
 
     public async void ListenForSessionPackets(int clientID)
     {
-        using NetworkStream netStream = ClientList[clientID].Client.GetStream();
+        NetworkStream netStream = ClientList[clientID].Client.GetStream();
         byte[] data = new byte[SessionPacket.PacketSizeBytes];
         while(!CloseTokenSource.IsCancellationRequested)
         {
@@ -93,15 +93,16 @@ public sealed class Server : IDisposable
                     break;
             }
         }
-
     }
 
     public async void StartReceivingClients()
     {
         Listener.Start();
         for(int i = 0; i < 64; ++i)
-        {
-            ClientList[i].Client = await Listener.AcceptTcpClientAsync(CloseTokenSource.Token);
+        {   
+            TcpClient client = await Listener.AcceptTcpClientAsync(CloseTokenSource.Token);
+            ClientList[i] = new ClientView();
+            ClientList[i].Client = client;
             RequestName(i);
             ListenForSessionPackets(i);
         }
@@ -130,18 +131,39 @@ public sealed class Server : IDisposable
                 lobbyString += Convert.ToString(lobby.MaxSize);
                 lobbyString += ",";
             }
-            for(int i = 0; i < 40; ++i)
+            for(int i = 0; i < Math.Min(40, lobbyString.Length); ++i)
             {
                 packet.CharString[i] = lobbyString[i];
             }
             for(int i = 0; i < 64; ++i)
             {
-                if(ClientList[i].Client != null && ClientList[i].Status == ClientView.ConnectionStatus.FullyConnected && !ClientList[i].InGame)
+                if(ClientList[i] != null && ClientList[i].Status == ClientView.ConnectionStatus.FullyConnected && !ClientList[i].InGame)
                 {
                     SendSessionPacket(i, packet);
                 }
             }
         await Task.Delay(100, CloseTokenSource.Token);
+        }
+    }
+
+    public async void PrintServerInfo()
+    {
+        while(!CloseTokenSource.IsCancellationRequested)
+        {
+            Console.WriteLine("\n\n\n\n\n\nClients");
+            for(int i = 0; i < 64; ++i)
+            {
+                if(ClientList[i] != null)
+                {
+                    Console.WriteLine(ClientList[i]);
+                }
+            }
+            Console.WriteLine("\nLobbies");
+            foreach ((int i, Lobby lobby) in Lobbies.Index())
+            {
+                Console.WriteLine($"Lobby {i}: Players {lobby.Members}/{lobby.MaxSize}");
+            }
+            await Task.Delay(5000, CloseTokenSource.Token);
         }
     }
 
