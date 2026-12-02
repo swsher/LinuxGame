@@ -27,11 +27,11 @@ public class ClientView : IDisposable
         {
             if (InGame)
             {
-                return $"Name: {Name}, in lobby {Lobby}, in game.";
+                return $"Name: {Name}, in lobby {Lobby+1}, in game.";
             }
             else
             {
-                return $"Name: {Name}, in lobby {Lobby}, not in game.";
+                return $"Name: {Name}, in lobby {Lobby+1}, not in game.";
             }
         }
     }

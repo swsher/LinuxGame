@@ -2,10 +2,13 @@ public class Lobby
 {
     public int MaxSize { get; set; } = -1;
     public int Members { get; set; } = 0;
+    public bool InGame { get; set; } = false;
 
     public Lobby(int maxSize)
     {
         MaxSize = maxSize;
+        Members = 0;
+        InGame = false;
     }
 
     public static Lobby[] GetDefaultLobbies()

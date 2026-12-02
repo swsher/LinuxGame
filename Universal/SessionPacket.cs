@@ -14,6 +14,9 @@ public class SessionPacket
         RequestLobby,
         ValidLobby,
         InvalidLobby,
+        BeginCountdown,
+        StartGame,
+        EndGame,
         SendGameState,
         CloseConnection
 

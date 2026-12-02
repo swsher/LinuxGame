@@ -35,6 +35,7 @@ public sealed class Server : IDisposable
         SessionPacket validPacket = new SessionPacket();
         validPacket.TypeOfSender = SessionPacket.SenderType.Server;
         validPacket.TypeOfPacket = SessionPacket.PacketType.ValidName;
+        SendSessionPacket(clientID, validPacket);
     }
     
     public async void SendValidLobby(int clientID)
@@ -63,7 +64,7 @@ public sealed class Server : IDisposable
             return;
         }
         Lobby lobbyToJoin = Lobbies[packet.Value]; // vulnerabilities everywhere heart
-        if(lobbyToJoin.Members < lobbyToJoin.MaxSize)
+        if(lobbyToJoin.Members < lobbyToJoin.MaxSize && !lobbyToJoin.InGame)
         {
             ++lobbyToJoin.Members;
             ClientList[clientID].Lobby = (int)packet.Value;
@@ -142,7 +143,7 @@ public sealed class Server : IDisposable
                     SendSessionPacket(i, packet);
                 }
             }
-        await Task.Delay(100, CloseTokenSource.Token);
+        await Task.Delay(10000, CloseTokenSource.Token);
         }
     }
 
@@ -161,7 +162,7 @@ public sealed class Server : IDisposable
             Console.WriteLine("\nLobbies");
             foreach ((int i, Lobby lobby) in Lobbies.Index())
             {
-                Console.WriteLine($"Lobby {i}: Players {lobby.Members}/{lobby.MaxSize}");
+                Console.WriteLine($"Lobby {i+1}: Players {lobby.Members}/{lobby.MaxSize}");
             }
             await Task.Delay(5000, CloseTokenSource.Token);
         }

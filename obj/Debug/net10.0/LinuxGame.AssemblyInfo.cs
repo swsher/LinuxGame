@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("LinuxGame")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+26a8dcd2017bca5975f55fb4911b6cf2ae54b066")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+dc74b71d9ce56c34747203cc6d210fef618b495e")]
 [assembly: System.Reflection.AssemblyProductAttribute("LinuxGame")]
 [assembly: System.Reflection.AssemblyTitleAttribute("LinuxGame")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
