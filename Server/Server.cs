@@ -192,7 +192,7 @@ public sealed class Server : IDisposable
     {
         const double msPerFrame = 33.3333; // matching precision of client
 
-        int fallPerTick = 4;
+        int fallPerTick = 2;
         int fallMultiplier = 1;
         int numBlocks = 0;
         int fallsToBlockAdd = 0;
