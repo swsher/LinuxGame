@@ -39,7 +39,7 @@ public class Client : IDisposable
     {
         Tcpclient = new TcpClient(hostname.Trim(), 13001);
         Udpclient = new UdpClient(13002);
-        byte[] data = new byte[32];
+        byte[] data = new byte[SessionPacket.PacketSizeBytes];
         await Tcpclient.GetStream().ReadExactlyAsync(data, 0, SessionPacket.PacketSizeBytes);
         int port = (int)SessionPacket.DeserializeFromByteArray(data).Value;
         Console.WriteLine(port);
