@@ -39,7 +39,7 @@ public class Client : IDisposable
     {
         Tcpclient = new TcpClient(hostname.Trim(), 13001);
         Udpclient = new UdpClient(13002);
-        Udpclient.Connect(hostname, 13003);
+        Udpclient.Connect(hostname, GamePacket.GetAliveFromByteArray((await Udpclient.ReceiveAsync()).Buffer));
         State = ClientState.Connected;
     }
 

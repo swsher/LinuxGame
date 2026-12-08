@@ -346,10 +346,13 @@ public sealed class Server : IDisposable
             ClientList[i] = new ClientView();
             ClientList[i].ID = i;
             ClientList[i].Client = client;
-            ClientList[i].Udpclient = new UdpClient(13003); // server listens for udp on 13003 and sends to 13002 on client machines
+            ClientList[i].Udpclient = new UdpClient(13003+i); // server listens for udp on 13003 and sends to 13002 on client machines
             IPEndPoint? endPoint = (IPEndPoint?)client.Client.RemoteEndPoint;
             if(endPoint != null) {
                 ClientList[i].Udpclient.Connect(endPoint.Address, 13002);
+                GamePacket portPacket = new GamePacket();
+                portPacket.Alive = 13003+i;
+                await ClientList[i].Udpclient.SendAsync(portPacket.SerializeToByteArray(), portPacket.SerializeToByteArray().Length);
             }
             RequestName(i);
             ListenForSessionPackets(i);
