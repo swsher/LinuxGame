@@ -352,6 +352,7 @@ public sealed class Server : IDisposable
                 ClientList[i].Udpclient.Connect(endPoint.Address, 13002);
                 GamePacket portPacket = new GamePacket();
                 portPacket.Alive = 13003+i;
+                Console.WriteLine("hi");
                 await ClientList[i].Udpclient.SendAsync(portPacket.SerializeToByteArray(), portPacket.SerializeToByteArray().Length);
             }
             RequestName(i);
