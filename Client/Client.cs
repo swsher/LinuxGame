@@ -37,7 +37,7 @@ public class Client : IDisposable
 
     public async void ConnectToServer(String hostname)
     {
-        Tcpclient = new TcpClient(hostname, 13001);
+        Tcpclient = new TcpClient(hostname.Trim(), 13001);
         Udpclient = new UdpClient(13002);
         Udpclient.Connect(hostname, 13003);
         State = ClientState.Connected;
