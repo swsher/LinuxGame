@@ -168,9 +168,12 @@ public sealed class Server : IDisposable
             GamePacket infoPacket = new GamePacket();
             infoPacket.Alive = alivePlayers;
             infoPacket.Positions = playerPositions;
-            byte[] info = infoPacket.SerializeToByteArray();
-            foreach(ClientView c in lobbyView)
+            foreach((int i, ClientView c) in lobbyView.Index())
             {
+                byte old = infoPacket.Positions[i];
+                infoPacket.Positions[i] = 255;
+                byte[] info = infoPacket.SerializeToByteArray();
+                infoPacket.Positions[i] = old;
                 await c.Udpclient.SendAsync(info, info.Length);
             }
 
