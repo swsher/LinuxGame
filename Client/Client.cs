@@ -35,10 +35,11 @@ public class Client : IDisposable
     public Game.Action CurrentAction { get; set; } = Game.Action.Nothing; // as thread unsafe as physically possible heart
     public int[] PlayerPositions { get; set; } = []; // more thread unsafety
 
-    public async void ConnectToServer()
+    public async void ConnectToServer(String hostname)
     {
-        Tcpclient = new TcpClient("127.0.0.1", 13001);
-        Udpclient = new UdpClient("127.0.0.1", 13002);
+        Tcpclient = new TcpClient(hostname, 13001);
+        Udpclient = new UdpClient(13002);
+        Udpclient.Connect(hostname, 13003);
         State = ClientState.Connected;
     }
 
@@ -195,14 +196,21 @@ public class Client : IDisposable
             long startTime = DateTime.Now.Ticks;
             ClientGame.DoTick(CurrentAction);
             ClientGame.PrintGame(PlayerPositions);
+
+            GamePacket clientUpdate = new GamePacket();
+            clientUpdate.Alive = ClientGame.Alive ? 1 : 0;
+            clientUpdate.Positions[0] = ClientGame.Alive ? (byte)ClientGame.PlayerPos : (byte)255;
+            SendGamePacket(clientUpdate);
+
             long endTime = DateTime.Now.Ticks;
             long ticksToWait = Math.Max(ticksPerFrame-(endTime-startTime), 0);
             await Task.Delay((int)ticksToWait/10000);
         }
     }
 
-    public async void EndGame()
+    public async void EndGame(SessionPacket packet)
     {
+        Console.WriteLine($"Game winner: {packet.CharString}");
         State = ClientState.Named;    
     }
 
@@ -244,7 +252,7 @@ public class Client : IDisposable
                     StartGame(packet);
                     break;
                 case SessionPacket.PacketType.EndGame:
-                    EndGame();
+                    EndGame(packet);
                     break;
                 case SessionPacket.PacketType.SendGameState:
                     UpdateGameState(packet);

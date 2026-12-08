@@ -67,12 +67,235 @@ public sealed class Server : IDisposable
         if(lobbyToJoin.Members < lobbyToJoin.MaxSize && !lobbyToJoin.InGame)
         {
             ++lobbyToJoin.Members;
-            ClientList[clientID].Lobby = (int)packet.Value;
+            int lobbyID = (int)packet.Value;
+            ClientList[clientID].Lobby = lobbyID;
             SendValidLobby(clientID);
+            ClientView[] lobbyView = new ClientView[Lobbies[lobbyID].MaxSize];
+            int index = 0;
+            if(lobbyToJoin.Members == lobbyToJoin.MaxSize)
+            {
+                foreach(ClientView c in ClientList)
+                {
+                    if(c.Lobby == lobbyID)
+                    {
+                        lobbyView[index] = c;
+                        ++index;
+                    }
+                }
+            }
+            StartGame(lobbyView);
         }
         else
         {
             SendInvalidLobby(clientID);
+        }
+    }
+
+    public async void StartGame(ClientView[] lobbyView)
+    {
+        SessionPacket countdownPacket = new SessionPacket();
+        countdownPacket.TypeOfSender = SessionPacket.SenderType.Server;
+        countdownPacket.TypeOfPacket = SessionPacket.PacketType.BeginCountdown;
+        foreach(ClientView c in lobbyView)
+        {
+            SendSessionPacket(c.ID, countdownPacket);    
+        }
+        await Task.Delay(5200);
+
+        SessionPacket startPacket = new SessionPacket();
+        startPacket.TypeOfSender = SessionPacket.SenderType.Server;
+        startPacket.TypeOfPacket = SessionPacket.PacketType.StartGame;
+        startPacket.Value = 10;
+        foreach(ClientView c in lobbyView)
+        {
+            SendSessionPacket(c.ID, startPacket);    
+        }
+        CancellationTokenSource endGameToken = new CancellationTokenSource();
+        HandleGame(lobbyView, endGameToken.Token);
+
+        int alivePlayers = lobbyView.Length;
+        bool[] playerAlive = new bool[lobbyView.Length];
+        for(int i = 0; i < lobbyView.Length; ++i)
+        {
+            playerAlive[i] = true;
+        }
+        byte[] playerPositions = new byte[lobbyView.Length];
+        int winnerIndex = -1;
+
+        while(alivePlayers > 0)
+        {
+            // read in packets
+            foreach((int i, ClientView c) in lobbyView.Index())
+            {
+                byte[]? data = null;
+                while(c.Udpclient.Available > 0)
+                {
+                    data = (await c.Udpclient.ReceiveAsync()).Buffer;
+                }
+                if(data != null)
+                {
+                    playerPositions[i] = (byte)GamePacket.GetPositionsFromByteArray(data)[0];
+                    if(GamePacket.GetAliveFromByteArray(data) == 1)
+                    {
+                        playerAlive[i] = true;
+                    } else
+                    {
+                        playerAlive[i] = false;
+                    }
+                }
+            }
+
+            alivePlayers = 0;
+            for(int i = 0; i < lobbyView.Length; ++i)
+            {
+                if(playerAlive[i])
+                {
+                    ++alivePlayers;
+                }
+            }
+
+            if(winnerIndex == -1 && alivePlayers == 1)
+            {
+                for(int i = 0; i < lobbyView.Length; ++i)
+                {
+                    if(playerAlive[i])
+                    {
+                        winnerIndex = i;
+                    }
+                }
+            }
+
+            GamePacket infoPacket = new GamePacket();
+            infoPacket.Alive = alivePlayers;
+            infoPacket.Positions = playerPositions;
+            byte[] info = infoPacket.SerializeToByteArray();
+            foreach(ClientView c in lobbyView)
+            {
+                await c.Udpclient.SendAsync(info, info.Length);
+            }
+
+            await Task.Delay(33); // wait a frame
+        }
+        endGameToken.Cancel();
+        EndGame(lobbyView, winnerIndex);
+    }
+
+    public async void HandleGame(ClientView[] lobbyView, CancellationToken token)
+    {
+        const double msPerFrame = 33.3333; // matching precision of client
+
+        int fallPerTick = 11;
+        int fallMultiplier = 1;
+        int numBlocks = 0;
+        int fallsToBlockAdd = 0;
+        bool[] blocks = new bool[20];
+
+        SessionPacket fptPacket = new SessionPacket();
+        SessionPacket fmPacket = new SessionPacket();
+        SessionPacket blockPacket = new SessionPacket();
+
+        fptPacket.TypeOfSender = SessionPacket.SenderType.Server;
+        fmPacket.TypeOfSender = SessionPacket.SenderType.Server;
+        blockPacket.TypeOfSender = SessionPacket.SenderType.Server;
+
+        fptPacket.TypeOfPacket = SessionPacket.PacketType.SendGameState;
+        fmPacket.TypeOfPacket = SessionPacket.PacketType.SendGameState;
+        blockPacket.TypeOfPacket = SessionPacket.PacketType.SendGameState;
+
+        fptPacket.CharString[0] = 't';
+        fmPacket.CharString[0] = 'm';
+        blockPacket.CharString[0] = 'b';
+
+        while(!token.IsCancellationRequested)
+        {
+            if(fallPerTick > 1)
+            {
+                --fallPerTick;
+            } else if (fallMultiplier < 3)
+            {
+                ++fallMultiplier;
+            }
+
+            if(fallsToBlockAdd == 0)
+            {
+                if(numBlocks < 19)
+                {
+                    ++numBlocks;
+                }
+                fallsToBlockAdd = 4;
+            }
+            else
+            {
+                --fallsToBlockAdd;
+            }
+
+            blocks = new bool[20];
+            for(int i = 20; i > 20-numBlocks; --i)
+            {
+                int position = Random.Shared.Next(i);
+                int index = 0;
+                while(position >= 0)
+                {
+                    if(!blocks[index])
+                    {
+                        --position;
+                    }
+                    ++index;
+                }
+                blocks[index] = true;
+            }
+
+            fptPacket.Value = fallPerTick;
+            fmPacket.Value = fallMultiplier;
+            for(int i = 1; i < 21; ++i)
+            {
+                if(blocks[i-1])
+                {
+                    blockPacket.CharString[i] = 't';
+                } else
+                {
+                    blockPacket.CharString[i] = 'f';
+                }
+            }
+            foreach(ClientView c in lobbyView)
+            {
+                SendSessionPacket(c.ID, fptPacket);
+                SendSessionPacket(c.ID, fmPacket);
+                SendSessionPacket(c.ID, blockPacket);
+            }
+
+            int framesToWait = (101/fallMultiplier)*fallPerTick;
+            int msToDelay = (int)(framesToWait*msPerFrame);
+            await Task.Delay(msToDelay, token);
+            await Task.Delay(100, token); // extra buffer to prevent laggy clients from having blocks spawn in before theirs hit the ground
+        }
+    }
+
+    public async void EndGame(ClientView[] lobbyView, int winnerIndex)
+    {
+        SessionPacket endPacket = new SessionPacket();
+        endPacket.TypeOfSender = SessionPacket.SenderType.Server;
+
+        if(winnerIndex != -1)
+        {
+            foreach((int i, char c) in lobbyView[winnerIndex].Name.Index())
+            {
+                endPacket.CharString[i] = c;
+            }
+        }
+        else
+        {
+            foreach((int i, char c) in "None".Index())
+            {
+                endPacket.CharString[i] = c;
+            }
+        }
+
+        foreach(ClientView c in lobbyView)
+        {
+            SendSessionPacket(c.ID, endPacket);
+            c.InGame = false;
+            c.Lobby = -1;
         }
     }
 
@@ -103,7 +326,13 @@ public sealed class Server : IDisposable
         {   
             TcpClient client = await Listener.AcceptTcpClientAsync(CloseTokenSource.Token);
             ClientList[i] = new ClientView();
+            ClientList[i].ID = i;
             ClientList[i].Client = client;
+            ClientList[i].Udpclient = new UdpClient(13003); // server listens for udp on 13003 and sends to 13002 on client machines
+            IPEndPoint? endPoint = (IPEndPoint?)client.Client.RemoteEndPoint;
+            if(endPoint != null) {
+                ClientList[i].Udpclient.Connect(endPoint.Address, 13002);
+            }
             RequestName(i);
             ListenForSessionPackets(i);
         }

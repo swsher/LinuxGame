@@ -12,10 +12,12 @@ public class ClientView : IDisposable
     }
 
     public TcpClient Client { get; set; } = new TcpClient();
+    public UdpClient Udpclient { get; set; } = new UdpClient();
     public ConnectionStatus Status { get; set; } = ConnectionStatus.Unconnected;
     public String Name { get; set; } = new String("unnamed");
     public int Lobby { get; set; } = -1;
     public bool InGame { get; set; } = false;
+    public int ID { get; set; } = -1;
 
     public override String ToString()
     {

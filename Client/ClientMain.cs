@@ -4,7 +4,7 @@ public class ClientMain
     {
         Console.WriteLine("Client Started");
         Client client = new Client();
-        client.ConnectToServer();
+        client.ConnectToServer("127.0.0.1");
         client.ListenForSessionPackets();
         return client;
     }

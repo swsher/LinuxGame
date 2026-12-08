@@ -106,6 +106,10 @@ public class Game
         }
         foreach(int pos in playerPositions)
         {
+            if(pos == 255)
+            {
+                continue;
+            }
             for(int i = 0; i < 5; ++i)
             {
                 lines[i][pos*3] = '-';
