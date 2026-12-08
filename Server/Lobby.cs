@@ -14,10 +14,10 @@ public class Lobby
     public static Lobby[] GetDefaultLobbies()
     {
         Lobby[] lobbies = new Lobby[4];
-        lobbies[0] = new Lobby(3);
-        lobbies[1] = new Lobby(4);
-        lobbies[2] = new Lobby(8);
-        lobbies[3] = new Lobby(16);
+        lobbies[0] = new Lobby(1);
+        lobbies[1] = new Lobby(2);
+        lobbies[2] = new Lobby(4);
+        lobbies[3] = new Lobby(8);
         return lobbies;
     }
 }

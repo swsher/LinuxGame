@@ -7,7 +7,6 @@ public class Game
         MoveRight
     }
 
-    public int TotalPlayers { get; set; } = -1;
     public int AlivePlayers { get; set; } = -1;
     public int FallPerTick { get; set; } = -1;
     public int TicksSinceFall { get; set; } = -1;
@@ -16,10 +15,9 @@ public class Game
     public bool[] Blocks { get; set; } = new bool[20];
     public int BlocksHeight { get; set; } = -1;
     public bool Alive { get; set; } = false;
-    public void InitGame(int totalPlayers, int fallPerTick)
+    public void InitGame(int fallPerTick)
     {
-        TotalPlayers = totalPlayers;
-        AlivePlayers = totalPlayers;
+        AlivePlayers = 67;
         FallPerTick = fallPerTick;
         FallMultiplier = 1;
         TicksSinceFall = 0;
@@ -83,15 +81,7 @@ public class Game
     public void PrintGame(int[] playerPositions)
     {
         List<char[]> lines = new List<char[]>();
-        if(Alive)
-        {
-            lines.Add($"Currently alive, remaining players {AlivePlayers}/{TotalPlayers}.".ToCharArray());
-        }
-        else
-        {
-            lines.Add($"Currently dead, remaining players {AlivePlayers}/{TotalPlayers}.".ToCharArray());
-        }
-        for(int i = 0; i < 100; ++i)
+        for(int i = 0; i < 101; ++i)
         {
             lines.Add((new string(' ', 60)).ToCharArray());
         }
@@ -99,9 +89,23 @@ public class Game
         {
             if(Blocks[i])
             {
-                lines[BlocksHeight+1][i*3] = 'x';
-                lines[BlocksHeight+1][i*3+1] = 'x';
-                lines[BlocksHeight+1][i*3+2] = 'x';
+                if(BlocksHeight > 0)
+                {
+                    lines[BlocksHeight-1][i*3] = 'x';
+                    lines[BlocksHeight-1][i*3+1] = 'x';
+                    lines[BlocksHeight-1][i*3+2] = 'x';
+                }
+
+                lines[BlocksHeight][i*3] = 'x';
+                lines[BlocksHeight][i*3+1] = 'x';
+                lines[BlocksHeight][i*3+2] = 'x';
+
+                if(BlocksHeight < 100)
+                {
+                    lines[BlocksHeight+1][i*3] = 'x';
+                    lines[BlocksHeight+1][i*3+1] = 'x';
+                    lines[BlocksHeight+1][i*3+2] = 'x';
+                }
             }
         }
         foreach(int pos in playerPositions)
@@ -126,9 +130,22 @@ public class Game
                 lines[i][PlayerPos*3+2] = 'o';
             }
         }
-        foreach(char[] line in lines)
+        lines.Reverse();
+        if(Alive)
         {
-            Console.WriteLine(line);
+            Console.Out.WriteLineAsync($"Currently alive, remaining players {AlivePlayers}.".ToCharArray());
         }
+        else
+        {
+            Console.Out.WriteLineAsync($"Currently dead, remaining players {AlivePlayers}.".ToCharArray());
+        }
+        foreach((int i, char[] line) in lines.Index())
+        {
+            if(i % 3 == 0)
+            {
+                Console.Out.WriteLineAsync(line);
+            }
+        }
+        //Console.Out.WriteLineAsync("\n\n\n\n\n\n\n\n\n\n\n\n\n\n");
     }
 }

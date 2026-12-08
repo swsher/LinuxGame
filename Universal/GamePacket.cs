@@ -14,7 +14,7 @@ public class GamePacket
     public static int[] GetPositionsFromByteArray(byte[] packet)
     {
         int[] positions = new int[packet.Length-4];
-        for(int i = 0; i < packet.Length; ++i)
+        for(int i = 0; i < packet.Length-4; ++i)
         {
             positions[i] = packet[i+4];
         }

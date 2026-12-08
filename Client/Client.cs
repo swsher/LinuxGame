@@ -49,7 +49,7 @@ public class Client : IDisposable
     {
         while(!CloseTokenSource.IsCancellationRequested)
         {
-            ConsoleKey keyPress = (await Task.Run(() => Console.ReadKey(false))).Key;
+            ConsoleKey keyPress = (await Task.Run(() => Console.ReadKey(true))).Key;
             if(State == ClientState.Named)
             {
                 switch(keyPress)
@@ -73,9 +73,11 @@ public class Client : IDisposable
                 switch(keyPress)
                 {
                     case ConsoleKey.D:
+                    case ConsoleKey.RightArrow:
                         CurrentAction = Game.Action.MoveRight;
                         break;
                     case ConsoleKey.A:
+                    case ConsoleKey.LeftArrow:
                         CurrentAction = Game.Action.MoveLeft;
                         break;
                 }
@@ -119,16 +121,22 @@ public class Client : IDisposable
 
     public async void PrintLobbyInfo(SessionPacket packet)
     {
-        Console.WriteLine("\n\n\n\n\n\nLobbies");
-        string[] lobbyString = new string(packet.CharString).Split(",");
-        foreach ((int i, string lobby) in lobbyString.Index())
+        if(State == ClientState.Named)
         {
-            if(i > 3)
+            Console.WriteLine("\n\n\n\n\n\nLobbies");
+            string[] lobbyString = new string(packet.CharString).Split(",");
+            foreach ((int i, string lobby) in lobbyString.Index())
             {
-                break;
+                if(i > 3)
+                {
+                    break;
+                }
+                string[] lobbyInfo = lobby.Split("/");
+                Console.WriteLine($"Lobby {i+1}: Players {lobbyInfo[0]}/{lobbyInfo[1]}");
             }
-            string[] lobbyInfo = lobby.Split("/");
-            Console.WriteLine($"Lobby {i+1}: Players {lobbyInfo[0]}/{lobbyInfo[1]}");
+        } else
+        {
+            Console.WriteLine("\n\n\nIn lobby, waiting for round to start");
         }   
     }
 
@@ -145,6 +153,8 @@ public class Client : IDisposable
            byte[] data = (await Udpclient.ReceiveAsync()).Buffer;
            PlayerPositions = GamePacket.GetPositionsFromByteArray(data);
            ClientGame.UpdateAliveInfo(GamePacket.GetAliveFromByteArray(data));
+           //Console.WriteLine(GamePacket.GetAliveFromByteArray(data));
+           //Console.WriteLine(PlayerPositions[0]);
         }    
     }
 
@@ -153,20 +163,25 @@ public class Client : IDisposable
         switch(packet.CharString[0])
         {
             case 't':
+                //Console.WriteLine($"Updated fpt: {packet.Value}");
                 ClientGame.UpdateFPTInfo((int)packet.Value);
                 break;
             case 'm':
+                //Console.WriteLine($"Updated fm: {packet.Value}");
                 ClientGame.UpdateFMInfo((int)packet.Value);
                 break;
             case 'b':
+                //Console.Write("Updated blocks: ");
+                //Console.WriteLine(packet.CharString);
+                bool[] blocks = new bool[20];
                 for(int i = 1; i < 21; ++i)
                 {
-                    bool[] blocks = new bool[20];
                     if(packet.CharString[i] == 't')
                     {
-                        blocks[i] = true;
+                        blocks[i-1] = true;
                     }
                 }
+                ClientGame.NewBlocks(blocks);
                 break;
         }
     }
@@ -189,17 +204,19 @@ public class Client : IDisposable
 
     public async void StartGame(SessionPacket packet)
     {
-        ClientGame.InitGame(4, (int)packet.Value);
+        ClientGame.InitGame((int)packet.Value);
+        ListenForGamePackets();
         const long ticksPerFrame = 333333;
         while(State == ClientState.InGame)
         {
             long startTime = DateTime.Now.Ticks;
             ClientGame.DoTick(CurrentAction);
+            CurrentAction = Game.Action.Nothing;
             ClientGame.PrintGame(PlayerPositions);
 
             GamePacket clientUpdate = new GamePacket();
             clientUpdate.Alive = ClientGame.Alive ? 1 : 0;
-            clientUpdate.Positions[0] = ClientGame.Alive ? (byte)ClientGame.PlayerPos : (byte)255;
+            clientUpdate.Positions = [ClientGame.Alive ? (byte)ClientGame.PlayerPos : (byte)255];
             SendGamePacket(clientUpdate);
 
             long endTime = DateTime.Now.Ticks;
@@ -210,7 +227,8 @@ public class Client : IDisposable
 
     public async void EndGame(SessionPacket packet)
     {
-        Console.WriteLine($"Game winner: {packet.CharString}");
+        Console.Write($"Game winner: ");
+        Console.WriteLine(packet.CharString);
         State = ClientState.Named;    
     }
 

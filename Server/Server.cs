@@ -70,20 +70,25 @@ public sealed class Server : IDisposable
             int lobbyID = (int)packet.Value;
             ClientList[clientID].Lobby = lobbyID;
             SendValidLobby(clientID);
-            ClientView[] lobbyView = new ClientView[Lobbies[lobbyID].MaxSize];
-            int index = 0;
             if(lobbyToJoin.Members == lobbyToJoin.MaxSize)
             {
-                foreach(ClientView c in ClientList)
+                ClientView[] lobbyView = new ClientView[Lobbies[lobbyID].MaxSize];
+                int index = 0;
+                foreach(ClientView? c in ClientList)
                 {
+                    if(c == null)
+                    {
+                        continue;
+                    }
                     if(c.Lobby == lobbyID)
                     {
                         lobbyView[index] = c;
                         ++index;
+                        c.InGame = true;
                     }
                 }
-            }
-            StartGame(lobbyView);
+                StartGame(lobbyView);
+            }    
         }
         else
         {
@@ -187,7 +192,7 @@ public sealed class Server : IDisposable
     {
         const double msPerFrame = 33.3333; // matching precision of client
 
-        int fallPerTick = 11;
+        int fallPerTick = 4;
         int fallMultiplier = 1;
         int numBlocks = 0;
         int fallsToBlockAdd = 0;
@@ -211,21 +216,21 @@ public sealed class Server : IDisposable
 
         while(!token.IsCancellationRequested)
         {
-            if(fallPerTick > 1)
-            {
-                --fallPerTick;
-            } else if (fallMultiplier < 3)
-            {
-                ++fallMultiplier;
-            }
-
             if(fallsToBlockAdd == 0)
             {
+                if(fallPerTick > 1)
+                {
+                    --fallPerTick;
+                } else if (fallMultiplier < 3)
+                {
+                    ++fallMultiplier;
+                }
+
                 if(numBlocks < 19)
                 {
                     ++numBlocks;
                 }
-                fallsToBlockAdd = 4;
+                fallsToBlockAdd = 2;
             }
             else
             {
@@ -237,7 +242,7 @@ public sealed class Server : IDisposable
             {
                 int position = Random.Shared.Next(i);
                 int index = 0;
-                while(position >= 0)
+                do
                 {
                     if(!blocks[index])
                     {
@@ -245,6 +250,7 @@ public sealed class Server : IDisposable
                     }
                     ++index;
                 }
+                while(position > 0);
                 blocks[index] = true;
             }
 
@@ -269,15 +275,23 @@ public sealed class Server : IDisposable
 
             int framesToWait = (101/fallMultiplier)*fallPerTick;
             int msToDelay = (int)(framesToWait*msPerFrame);
-            await Task.Delay(msToDelay, token);
-            await Task.Delay(100, token); // extra buffer to prevent laggy clients from having blocks spawn in before theirs hit the ground
+            try
+            {
+                await Task.Delay(msToDelay, token);
+            } catch (TaskCanceledException) {}
+            try
+            {
+                await Task.Delay(500, token); // extra buffer to prevent laggy clients from having blocks spawn in before theirs hit the ground
+            } catch (TaskCanceledException) {}
         }
     }
 
     public async void EndGame(ClientView[] lobbyView, int winnerIndex)
     {
+        await Task.Delay(1000);
         SessionPacket endPacket = new SessionPacket();
         endPacket.TypeOfSender = SessionPacket.SenderType.Server;
+        endPacket.TypeOfPacket = SessionPacket.PacketType.EndGame;
 
         if(winnerIndex != -1)
         {
@@ -298,6 +312,7 @@ public sealed class Server : IDisposable
         {
             SendSessionPacket(c.ID, endPacket);
             c.InGame = false;
+            Lobbies[c.Lobby].Members = 0;
             c.Lobby = -1;
         }
     }
