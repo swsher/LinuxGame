@@ -350,10 +350,9 @@ public sealed class Server : IDisposable
             IPEndPoint? endPoint = (IPEndPoint?)client.Client.RemoteEndPoint;
             if(endPoint != null) {
                 ClientList[i].Udpclient.Connect(endPoint.Address, 13002);
-                GamePacket portPacket = new GamePacket();
-                portPacket.Alive = 13003+i;
-                Console.WriteLine("hi");
-                await ClientList[i].Udpclient.SendAsync(portPacket.SerializeToByteArray(), portPacket.SerializeToByteArray().Length);
+                SessionPacket portPacket = new SessionPacket();
+                portPacket.Value = 13003+i;
+                await ClientList[i].Client.GetStream().WriteAsync(portPacket.SerializeToByteArray());
             }
             RequestName(i);
             ListenForSessionPackets(i);
