@@ -1,1 +1,1 @@
-Project for SAT2711, code is terribly rushed and way way beyond scope of the course lol
+Project for SAT2711, code is terribly rushed.
